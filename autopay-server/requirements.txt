@@ -1,0 +1,8 @@
+aiogram>=3.7,<4
+aiohttp
+aiomysql
+pillow
+imageio
+imageio-ffmpeg
+numpy
+anthropic>=2,<3

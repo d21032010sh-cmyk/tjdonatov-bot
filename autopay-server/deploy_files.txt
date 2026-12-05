@@ -1,0 +1,13 @@
+# Файлҳое, ки deploy.sh ба сервер мегузорад (аз папкаи autopay-server).
+# Танҳо файлҳои тағйирёфтаро нависед — дигарҳо бетағйир мемонанд.
+admin.py
+autopay.py
+bot.py
+buy.py
+database.py
+keepalive.sh
+setup_server.sh
+requirements.txt
+set_orderbot_db.py
+orderbot.py
+orderbot_ai.py
