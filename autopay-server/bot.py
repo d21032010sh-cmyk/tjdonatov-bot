@@ -15,9 +15,9 @@ from aiogram import Bot, Dispatcher, BaseMiddleware, Router, F
 from aiogram.types import (
     Message, CallbackQuery,
     InlineKeyboardMarkup, InlineKeyboardButton,
-    FSInputFile, BotCommand,
+    FSInputFile,
 )
-from aiogram.filters import Command, CommandStart, CommandObject
+from aiogram.filters import CommandStart, CommandObject
 from aiogram.fsm.storage.memory import MemoryStorage  # noqa: F401 (эҳтиётӣ)
 from dbstorage import MySQLStorage
 
@@ -329,99 +329,25 @@ async def show_games_menu(call: CallbackQuery):
 
 
 # ==================== ПРОФИЛ ====================
-# Дараҷаҳои корбар аз рӯи маблағи умумии харид (сомонӣ).
-_LEVELS = [
-    (0,    "🥉 Bronze"),
-    (100,  "🥈 Silver"),
-    (300,  "🥇 Gold"),
-    (700,  "💠 Platinum"),
-    (1500, "💎 Diamond"),
-    (3000, "👑 Legend"),
-]
-
-
-def _user_level(spent: float) -> tuple[str, str | None, float, int]:
-    """(дараҷаи ҳозира, дараҷаи навбатӣ, боз чанд сомонӣ, фоизи прогресс)"""
-    idx = 0
-    for i, (need, _) in enumerate(_LEVELS):
-        if spent >= need:
-            idx = i
-    cur_need, cur_name = _LEVELS[idx]
-    if idx + 1 >= len(_LEVELS):
-        return cur_name, None, 0.0, 100
-    nxt_need, nxt_name = _LEVELS[idx + 1]
-    pct = int((spent - cur_need) / (nxt_need - cur_need) * 100)
-    return cur_name, nxt_name, nxt_need - spent, pct
-
-
-def _fmt_date(dt) -> str:
-    return dt.strftime("%d.%m.%Y") if dt else "—"
-
-
-async def build_profile_text(user) -> str:
-    stats = await db.get_user_stats(user.id)
-    extra = await db.get_user_profile_extra(user.id)
-    balance = await db.get_referral_balance(user.id)
-    ref_count = await db.get_referral_count(user.id)
+@dp.callback_query(F.data == "profile_menu")
+async def show_profile_menu(call: CallbackQuery):
+    stats = await db.get_user_stats(call.from_user.id)
     total_spent = stats["total_spent"]
+    balance = await db.get_referral_balance(call.from_user.id)
 
-    level, next_level, left, pct = _user_level(total_spent)
-    if next_level:
-        level_block = (
-            f"🏅 Дараҷа: <b>{level}</b>\n"
-            f"<code>{autopay._progress_bar(pct)}</code>\n"
-            f"То <b>{next_level}</b> боз <b>{left:.2f} сомонӣ</b> харид кунед\n"
-        )
-    else:
-        level_block = f"🏅 Дараҷа: <b>{level}</b> — дараҷаи олӣ! 🔥\n"
-
-    days = ""
-    if extra["created_at"]:
-        n = (datetime.now() - extra["created_at"]).days
-        days = f" ({n} рӯз бо мо)"
-
-    rank_line = f"🏆 Ҷой дар топ: <b>#{extra['rank']}</b>\n" if extra["rank"] else ""
-    disc_line = (f"🎟 Тахфифи шахсӣ: <b>{extra['discount_percent']:.0f}%</b>\n"
-                 if extra["discount_percent"] > 0 else "")
-    pend_line = (f"⏳ Фармоишҳои дар раванд: <b>{extra['pending_orders']}</b>\n"
-                 if extra["pending_orders"] else "")
-    fav_line = (f"🎮 ID-и бозии асосӣ: <code>{esc(extra['fav_game_id'])}</code>\n"
-                if extra["fav_game_id"] else "")
-    avg = total_spent / stats["total_orders"] if stats["total_orders"] else 0
-
-    return (
+    text = (
         f"👤 <b>Профили шумо</b>\n\n"
-        f"👋 Ном: <b>{esc(user.full_name)}</b>\n"
-        f"🆔 ID: <code>{user.id}</code>\n"
-        f"📱 Username: {f'@{user.username}' if user.username else '—'}\n"
-        f"📅 Бақайдгирӣ: <b>{_fmt_date(extra['created_at'])}</b>{days}\n"
-        f"{fav_line}\n"
-        f"{level_block}"
-        f"{rank_line}"
-        f"{disc_line}\n"
+        f"👋 Ном: <b>{esc(call.from_user.full_name)}</b>\n"
+        f"🆔 ID: <code>{call.from_user.id}</code>\n"
+        f"📱 Username: {f'@{call.from_user.username}' if call.from_user.username else '—'}\n\n"
         f"📊 <b>Омори харид:</b>\n"
         f"✅ Харидҳои муваффақ: <b>{stats['total_orders']}</b>\n"
-        f"💰 Маблағи умумӣ: <b>{total_spent:.2f} сомонӣ</b>\n"
-        f"🧾 Миёнаи як харид: <b>{avg:.2f} сомонӣ</b>\n"
-        f"🕒 Хариди охирин: <b>{_fmt_date(extra['last_order_at'])}</b>\n"
-        f"{pend_line}\n"
-        f"👛 Баланс: <b>{balance:.2f} сомонӣ</b>\n"
-        f"🤝 Даъватшудагон: <b>{ref_count} нафар</b>\n\n"
+        f"💰 Маблағи умумии харид: <b>{total_spent:.2f} сомонӣ</b>\n"
+        f"👛 Баланси шумо: <b>{balance:.2f} сомонӣ</b>\n\n"
         f"Аз меню интихоб кунед:"
     )
 
-
-@dp.callback_query(F.data == "profile_menu")
-async def show_profile_menu(call: CallbackQuery):
-    text = await build_profile_text(call.from_user)
     await _safe_edit(call, text, profile_menu(call.from_user.id))
-
-
-@dp.message(Command("profile"))
-async def cmd_profile(message: Message):
-    text = await build_profile_text(message.from_user)
-    await message.answer(text, reply_markup=profile_menu(message.from_user.id),
-                         parse_mode="HTML")
 
 
 _TX_TYPE_LABELS = {
@@ -1608,14 +1534,6 @@ async def main():
         logger.error(f"Вақти база гирифта нашуд: {e}")
     me = await bot.get_me()
     BOT_USERNAME = me.username
-    # Менюи командаҳо (тугмаи «Menu» дар Telegram)
-    try:
-        await bot.set_my_commands([
-            BotCommand(command="start", description="🏠 Менюи асосӣ"),
-            BotCommand(command="profile", description="👤 Профили ман"),
-        ])
-    except Exception as e:
-        logger.error(f"set_my_commands: {e}")
     # Роутери охирин — баъд аз ҳама, то ҳолатҳои FSM-ро нагирад
     dp.include_router(fallback_router)
     logger.info(f"✅ Бот омода аст! @{BOT_USERNAME}")

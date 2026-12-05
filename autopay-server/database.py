@@ -2979,66 +2979,6 @@ async def get_user_stats(user_id: int) -> dict:
             }
 
 
-async def get_user_profile_extra(user_id: int) -> dict:
-    """
-    Маълумоти иловагӣ барои экрани «👤 Профил»: санаи бақайдгирӣ, тахфиф,
-    санаи хариди охирин, ID-и бозии бештар истифодашуда, ҷой дар топ ва
-    шумораи фармоишҳои интизорӣ.
-    """
-    async with pool.acquire() as conn:
-        async with conn.cursor(aiomysql.DictCursor) as cur:
-            await cur.execute(
-                "SELECT created_at, discount_percent FROM users WHERE id=%s",
-                (user_id,))
-            u = await cur.fetchone() or {}
-
-            await cur.execute(
-                "SELECT MAX(created_at) AS last_at FROM orders "
-                "WHERE user_id=%s AND status='confirmed' AND is_balance_topup=0",
-                (user_id,))
-            last = await cur.fetchone() or {}
-
-            await cur.execute(
-                "SELECT game_id, COUNT(*) AS c FROM orders "
-                "WHERE user_id=%s AND status='confirmed' AND is_balance_topup=0 "
-                "AND game_id IS NOT NULL AND game_id<>'' "
-                "GROUP BY game_id ORDER BY c DESC LIMIT 1",
-                (user_id,))
-            fav = await cur.fetchone() or {}
-
-            await cur.execute(
-                "SELECT COUNT(*) AS c FROM orders WHERE user_id=%s "
-                "AND status IN ('paid','donating','awaiting_autopay','autopay_search') "
-                "AND is_balance_topup=0",
-                (user_id,))
-            pending = await cur.fetchone() or {}
-
-            # Ҷой дар топ: чанд нафар аз ин корбар зиёдтар харид кардаанд + 1
-            await cur.execute(
-                "SELECT COALESCE(SUM(price),0) AS s FROM orders "
-                "WHERE user_id=%s AND status='confirmed' AND is_balance_topup=0",
-                (user_id,))
-            mine = float((await cur.fetchone() or {}).get("s") or 0)
-            rank = None
-            if mine > 0:
-                await cur.execute(
-                    "SELECT COUNT(*) AS c FROM ("
-                    "  SELECT user_id FROM orders "
-                    "  WHERE status='confirmed' AND is_balance_topup=0 "
-                    "  GROUP BY user_id HAVING SUM(price) > %s"
-                    ") t", (mine,))
-                rank = int((await cur.fetchone())["c"]) + 1
-
-            return {
-                "created_at": u.get("created_at"),
-                "discount_percent": float(u.get("discount_percent") or 0),
-                "last_order_at": last.get("last_at"),
-                "fav_game_id": fav.get("game_id"),
-                "pending_orders": int(pending.get("c") or 0),
-                "rank": rank,
-            }
-
-
 # ==================== FF INDONESIA ====================
 async def get_ffid_products():
     async with pool.acquire() as conn:
