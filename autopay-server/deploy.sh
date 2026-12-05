@@ -13,7 +13,7 @@
 #
 # Токени GitHub (танҳо хондан) дар ~/.gh_token нигоҳ дошта мешавад.
 
-REPO="YOUR_GITHUB/YOUR_REPO"
+REPO="d21032010sh-cmyk/tjdonatov-bot"
 REF="${1:-main}"
 DIR="${DEPLOY_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 TOKEN_FILE="$HOME/.gh_token"

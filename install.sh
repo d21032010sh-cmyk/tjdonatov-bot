@@ -1,10 +1,10 @@
 #!/bin/bash
 # install.sh — ботро аз GitHub мегирад, env.py-ро месозад ва ба кор медарорад.
 # Дар Shell-и хостинг:
-#   bash <(curl -fsSL https://raw.githubusercontent.com/REPO_OWNER/REPO_NAME/main/install.sh)
+#   bash <(curl -fsSL https://raw.githubusercontent.com/d21032010sh-cmyk/tjdonatov-bot/main/install.sh)
 # Бори дигар иҷро кунед — код навсозӣ мешавад, env.py дасто намехӯрад.
 
-REPO="${REPO:-REPO_OWNER/REPO_NAME}"
+REPO="${REPO:-d21032010sh-cmyk/tjdonatov-bot}"
 BRANCH="${BRANCH:-main}"
 DIR="${DEPLOY_DIR:-$HOME}"
 
